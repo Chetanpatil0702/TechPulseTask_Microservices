@@ -12,65 +12,50 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
+
 @Component
 public class CabListener {
-
-    private final String UPDATE_DRIVER_EVENT = "update_driver_event";
-
-    private CabService cabService;
-
+    private final CabService cabService;
     private KafkaTemplate<String, UpdateDriverStatusEvent> updateDriverStatusEventKafkaTemplate;
-
     @Autowired
-    public  CabListener(CabService cabService, KafkaTemplate<String, UpdateDriverStatusEvent> updateDriverStatusEventKafkaTemplate){
+    public CabListener(CabService cabService, KafkaTemplate<String, UpdateDriverStatusEvent> updateDriverStatusEventKafkaTemplate){
         this.cabService = cabService;
         this.updateDriverStatusEventKafkaTemplate = updateDriverStatusEventKafkaTemplate;
     }
 
-    private final String ADD_CAB_EVENTS = "add-cab-event";
-
-    @KafkaListener(topics = ADD_CAB_EVENTS, groupId = "driver-group")
-    public void addCabEventDetails(String event) throws JsonProcessingException {
-        CabEvent  cabEvent = new ObjectMapper().readValue(event, CabEvent.class);
-        boolean cabExists = cabService.existByRegistrationNumberAndCabStatus(cabEvent.getRegistrationNumber(), CommonStatus.SUCCESS);
-        CommonStatus commonStatus = CommonStatus.SUCCESS;
-        if(cabExists)
-        {
-            //Update the cab details this failed status
-
-            commonStatus = CommonStatus.FAILED;
+    @KafkaListener(topics = "add-cab-event", groupId = "driver-group")
+    public void addCabEventDetails(String event) throws Exception {
+        CabEvent cabEvent = new ObjectMapper().readValue(event, CabEvent.class);
+        boolean cabExists = cabService.existsByRegistrationNumberAndCabStatus(
+                cabEvent.getRegistrationNumber(), CommonStatus.SUCCESS);
+        if(cabExists){
+            saveCabDetailsAndUpdateDriverEvent(cabEvent, CommonStatus.FAILED);
+        }
+        else {
+            saveCabDetailsAndUpdateDriverEvent(cabEvent, CommonStatus.SUCCESS);
         }
 
-        saveCabDetailsAndUpadteDriverEvent(cabEvent, commonStatus);
-
-
-
-        System.out.println(cabEvent);
     }
 
-    private void saveCabDetailsAndUpadteDriverEvent(CabEvent cabEvent, CommonStatus commonStatus) {
+    private void saveCabDetailsAndUpdateDriverEvent(CabEvent cabEvent, CommonStatus commonStatus) {
         Cab cab = saveCabDetails(cabEvent, commonStatus);
         updateDriverEvent(cab, commonStatus);
-
     }
 
     private void updateDriverEvent(Cab cab, CommonStatus driverStatus) {
-        UpdateDriverStatusEvent statusEvent =  UpdateDriverStatusEvent.builder()
+        UpdateDriverStatusEvent statusEvent = UpdateDriverStatusEvent.builder()
                 .driverId(cab.getDriverId())
                 .driverStatus(driverStatus)
                 .build();
-
-        updateDriverStatusEventKafkaTemplate.send(UPDATE_DRIVER_EVENT, statusEvent);
+        updateDriverStatusEventKafkaTemplate.send("update-driver-event", statusEvent);
     }
 
-    private Cab saveCabDetails(CabEvent cabEvent, CommonStatus commonStatus) {
-
-        return cabService.createCab(Cab.builder()
-                        .driverId(cabEvent.getDriverID())
-                        .registrationNumber(cabEvent.getRegistrationNumber())
-                        .cabType(cabEvent.getCabType())
-                        .cabStatus(commonStatus)
+    private Cab saveCabDetails(CabEvent cabEvent, CommonStatus cabStatus) {
+        return cabService.saveCab(Cab.builder()
+                .driverId(cabEvent.getDriverId())
+                .registrationNumber(cabEvent.getRegistrationNumber())
+                .cabType(cabEvent.getCabType())
+                .cabStatus(cabStatus)
                 .build());
     }
-
 }

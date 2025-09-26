@@ -3,10 +3,12 @@ package com.cabservice.Controller;
 
 import com.cabservice.Entity.Cab;
 import com.cabservice.Service.CabService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -15,37 +17,29 @@ public class CabController {
 
     private final CabService cabService;
 
+    @Autowired
     public CabController(CabService cabService) {
         this.cabService = cabService;
     }
 
-    // CREATE
-    @PostMapping
-    public ResponseEntity<Cab> createCab(@RequestBody Cab cab) {
-        return ResponseEntity.ok(cabService.createCab(cab));
-    }
-
-    // READ ALL
     @GetMapping
-    public ResponseEntity<List<Cab>> getAllCabs() {
-        return ResponseEntity.ok(cabService.getAllCabs());
+    public List<Cab> getAllCabs() {
+        return cabService.getAllCabs();
     }
 
-    // READ BY ID
     @GetMapping("/{id}")
-    public ResponseEntity<Cab> getCabById(@PathVariable UUID id) {
-        return cabService.getCabById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public Optional<Cab> getCabById(@PathVariable UUID id) {
+        return cabService.getCabById(id);
     }
 
+    @PostMapping
+    public Cab saveCab(@RequestBody Cab cab) {
+        return cabService.saveCab(cab);
+    }
 
-
-    // DELETE
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCab(@PathVariable UUID id) {
+    public void deleteCab(@PathVariable UUID id) {
         cabService.deleteCab(id);
-        return ResponseEntity.noContent().build();
     }
 }
 
